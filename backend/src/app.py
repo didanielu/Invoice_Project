@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import TypedDict
+
+import boto3
+from aws_lambda_powertools.event_handler.api_gateway import APIGatewayRestResolver
+from pydantic import ValidationError
+
+from .config import get_settings
+from .exceptions import ServiceError
+from .observability import logger
+from .repositories.company_repository import CompanyRepository
+from .repositories.company_user_repository import CompanyUserRepository
+from .repositories.user_repository import UserRepository
+from .routes.auth import register_auth_routes
+from .routes.companies import register_company_routes
+from .routes.health import register_health_route
+from .routes.users import register_user_routes
+from .services.auth_service import AuthService
+from .services.cognito_service import CognitoService
+from .services.company_service import CompanyService
+from .services.company_user_service import CompanyUserService
+from .services.user_service import UserService
+from .utils.responses import error_response
+
+
+class ApplicationDependencies(TypedDict):
+    company_service: CompanyService
+    user_service: UserService
+    company_user_service: CompanyUserService
+    auth_service: AuthService
+
+
+SETTINGS = get_settings()
+
+
+@lru_cache
+def _build_dependencies() -> ApplicationDependencies:
+    dynamodb_resource = boto3.resource("dynamodb", region_name=SETTINGS.region_name)
+
+    company_repository = CompanyRepository(SETTINGS.company_table_name, dynamodb_resource)
+    user_repository = UserRepository(SETTINGS.user_table_name, dynamodb_resource)
+    company_user_repository = CompanyUserRepository(SETTINGS.company_user_table_name, dynamodb_resource)
+    cognito_service = CognitoService(SETTINGS.cognito_user_pool_id)
+
+    company_service = CompanyService(company_repository)
+    user_service = UserService(user_repository, cognito_service)
+    company_user_service = CompanyUserService(company_user_repository, company_repository, user_repository)
+    auth_service = AuthService(SETTINGS.cognito_user_pool_id, SETTINGS.cognito_user_pool_client_id)
+    return {
+        "company_service": company_service,
+        "user_service": user_service,
+        "company_user_service": company_user_service,
+        "auth_service": auth_service,
+    }
+
+
+def _register_exception_handlers(app: APIGatewayRestResolver) -> None:
+    @app.exception_handler(ServiceError)
+    def handle_service_error(ex: ServiceError):
+        logger.error(ex.message)
+        return error_response(message=ex.message, status_code=ex.status_code)
+
+    @app.exception_handler(ValidationError)
+    def handle_validation_error(ex: ValidationError):
+        logger.warning("Validation error", errors=ex.errors())
+        return error_response("Validation error", status_code=400, details=ex.errors())
+
+    @app.exception_handler(Exception)
+    def handle_unexpected_error(ex: Exception):
+        logger.exception("Unexpected error")
+        return error_response("Internal server error", status_code=500)
+
+
+def create_app(
+    *,
+    include_companies: bool = False,
+    include_users: bool = False,
+    include_auth: bool = False,
+    include_health: bool = False,
+) -> APIGatewayRestResolver:
+    deps = _build_dependencies()
+    app = APIGatewayRestResolver()
+    _register_exception_handlers(app)
+    if include_health:
+        register_health_route(app)
+
+    if include_companies:
+        register_company_routes(app, deps["company_service"], deps["company_user_service"])
+    if include_users:
+        register_user_routes(app, deps["user_service"], deps["company_user_service"])
+    if include_auth:
+        register_auth_routes(app, deps["auth_service"])
+    return app

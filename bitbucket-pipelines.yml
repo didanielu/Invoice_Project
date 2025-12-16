@@ -1,0 +1,80 @@
+image: atlassian/default-image:4
+
+options:
+  size: 2x
+
+pipelines:
+  default:
+    - step: *validate-test
+    - step: *synth
+  branches:
+    qa:
+      - step: *validate-test
+      - step: *synth
+      - step:
+          <<: *deploy
+          name: Deploy QA
+          deployment: qa
+          script:
+            - python3 -m venv .venv
+            - source .venv/bin/activate
+            - pip install --upgrade pip
+            - pip install -r cdk/requirements.txt
+            - npm install -g aws-cdk@2
+            - cd cdk
+            - cdk deploy -c env=qa --require-approval never
+    prod:
+      - step: *validate-test
+      - step: *synth
+      - step:
+          <<: *deploy
+          name: Deploy Prod
+          deployment: production
+          script:
+            - python3 -m venv .venv
+            - source .venv/bin/activate
+            - pip install --upgrade pip
+            - pip install -r cdk/requirements.txt
+            - npm install -g aws-cdk@2
+            - cd cdk
+            - cdk deploy -c env=prod --require-approval never
+
+definitions:
+  steps:
+    - step: &validate-test
+        name: Validate & Test
+        caches:
+          - pip
+        script:
+          - python3 -m venv .venv
+          - source .venv/bin/activate
+          - pip install --upgrade pip
+          - pip install -r backend/requirements-dev.txt
+          - pip install -r cdk/requirements.txt
+          - python scripts/validate_structure.py
+          - cd backend
+          - coverage run -m pytest
+          - coverage report --fail-under=85
+    - step: &synth
+        name: CDK Synth
+        caches:
+          - pip
+        services:
+          - docker
+        script:
+          - python3 -m venv .venv
+          - source .venv/bin/activate
+          - pip install --upgrade pip
+          - pip install -r cdk/requirements.txt
+          - npm install -g aws-cdk@2
+          - cd cdk
+          - cdk synth -c env=${BITBUCKET_DEPLOYMENT_ENV:-qa}
+    - step: &deploy
+        name: Deploy
+        caches:
+          - pip
+        services:
+          - docker
+  services:
+    docker:
+      memory: 2048

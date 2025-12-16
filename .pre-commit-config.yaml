@@ -1,0 +1,23 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.5.2
+    hooks:
+      - id: ruff
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: local
+    hooks:
+      - id: validate-structure
+        name: validate-structure
+        entry: python scripts/validate_structure.py
+        language: system
+        pass_filenames: false
+      - id: backend-pytest
+        name: pytest-backend
+        entry: bash -c "cd backend && python -m pytest"
+        language: system
+        pass_filenames: false

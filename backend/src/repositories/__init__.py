@@ -1,0 +1,1 @@
+"""Repositories wrapping DynamoDB tables."""

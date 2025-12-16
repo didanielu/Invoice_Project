@@ -1,0 +1,35 @@
+# Python virtual envs
+.venv/
+.cdk/
+env/
+
+# Python artifacts
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+*.pyc
+*.pyo
+*.pyd
+.python-version
+
+# Coverage / test outputs
+.coverage
+coverage.xml
+htmlcov/
+
+# Editor/OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# Environment/config secrets
+.env
+.env.*
+
+# AWS CDK / build outputs
+cdk.out/
+
+# Node artifacts (in case future tooling generates them)
+node_modules/
+package-lock.json
+yarn.lock

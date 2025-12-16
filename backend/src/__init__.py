@@ -1,0 +1,1 @@
+"""InvoiceCodex Lambda service package."""
