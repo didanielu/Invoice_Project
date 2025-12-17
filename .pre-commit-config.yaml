@@ -11,6 +11,11 @@ repos:
       - id: trailing-whitespace
   - repo: local
     hooks:
+      - id: generate-openapi
+        name: generate-openapi
+        entry: bash -c "source .venv/bin/activate && python scripts/generate_openapi.py"
+        language: system
+        pass_filenames: false
       - id: validate-structure
         name: validate-structure
         entry: python scripts/validate_structure.py
@@ -18,6 +23,6 @@ repos:
         pass_filenames: false
       - id: backend-pytest
         name: pytest-backend
-        entry: bash -c "cd backend && python -m pytest"
+        entry: bash -c "source .venv/bin/activate && cd backend && python -m pytest"
         language: system
         pass_filenames: false

@@ -36,8 +36,18 @@ python scripts/scaffold_entity.py Invoice --plural invoices --prefix INVOICE
 
 Esto crea los archivos base en `backend/src` y una prueba placeholder. Luego conecta los repositorios/servicios en `app.py`, define la tabla/Lambda en CDK y documenta los endpoints siguiendo la guía `docs/scaffolding.md`.
 
+## Documentación de la API
+
+- Genera o actualiza el contrato OpenAPI con `python scripts/generate_openapi.py`. Este comando crea dos artefactos sincronizados: `backend/src/api_spec/openapi.json` (incluido en las Lambdas para exponer `/docs/openapi.json`) y `docs/openapi.json` (consúmelo desde tu Developer Portal).
+- El endpoint público `GET /docs/openapi.json` está disponible en la Lambda de health y devuelve el mismo JSON sin envoltura, por lo que puedes conectarlo directamente a Backstage, Stoplight u otra herramienta.
+- Las operaciones que cambian estado (`POST`, `PUT`, `DELETE`) exigen el header `x-idempotency-key` y la Lambda aplica AWS Lambda Powertools Idempotency usando DynamoDB para evitar solicitudes duplicadas.
+- El TTL de idempotencia se calcula en el stack: 1 hora en entornos no productivos y 24 horas en `prod/prd`. Si necesitas otro valor puntual, puedes sobrescribirlo con `-c idempotency_ttl_hours=<horas>` al ejecutar `cdk synth/deploy`.
+- Para reforzar la integridad del header, define `IDEMPOTENCY_HMAC_SECRET` (idealmente vía SSM/Secrets Manager) y los clientes deben generar la clave como `REQ-<HMAC-SHA256(body, secret)[:24]>-<uuid>` (ver ejemplo en `docs/api.md`).
+- Sigue complementando la descripción funcional en `docs/api.md` para detallar casos de uso, ejemplos y requisitos adicionales.
+
 ## Gobernanza y CI
 
 - Ejecuta `python scripts/validate_structure.py` antes de abrir un PR para asegurar que la estructura base (lambdas dedicadas, scaffolding y docs) siga intacta.
 - El pipeline de Bitbucket (`bitbucket-pipelines.yml`) está parametrizado por entorno: siempre ejecuta validaciones/tests, luego `cdk synth`, y despliega automáticamente al entorno correspondiente cuando se hace push a `qa` o `prod` (usando `cdk deploy -c env=<env>`). Configura los `deployment environments` en Bitbucket para administrar permisos y variables.
 - Configura los hooks locales con `pip install pre-commit && pre-commit install` (usa `.pre-commit-config.yaml`). Ejecutará Ruff, arreglos de formato y `python scripts/validate_structure.py` + `pytest` antes de cada commit.
+- Si necesitas inyectar el secreto HMAC para idempotencia desde la infraestructura, pasa `-c idempotency_hmac_secret=<valor>` al ejecutar CDK (o referencia un parámetro de SSM y asígnalo a `IDEMPOTENCY_HMAC_SECRET` vía variable de entorno en Lambda).

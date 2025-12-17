@@ -5,6 +5,7 @@ from ..models.common import CompanyStatus
 from ..models.company import CompanyCreate, CompanyUpdate
 from ..services.company_service import CompanyService
 from ..services.company_user_service import CompanyUserService
+from ..utils.idempotency import require_idempotency_key
 from ..utils.responses import success_response
 
 
@@ -15,6 +16,7 @@ def register_company_routes(
 ) -> None:
     @app.post("/companies")
     def create_company():
+        require_idempotency_key(app)
         payload = CompanyCreate(**app.current_event.json_body)
         company = company_service.create_company(payload)
         return success_response(company.model_dump(by_alias=True), status_code=201)
@@ -26,12 +28,14 @@ def register_company_routes(
 
     @app.put("/companies/<company_id>")
     def update_company(company_id: str):
+        require_idempotency_key(app)
         payload = CompanyUpdate(**app.current_event.json_body)
         company = company_service.update_company(company_id, payload)
         return success_response(company.model_dump(by_alias=True))
 
     @app.delete("/companies/<company_id>")
     def delete_company(company_id: str):
+        require_idempotency_key(app)
         company_service.delete_company(company_id)
         return success_response({"message": "Company deleted"})
 
@@ -47,6 +51,7 @@ def register_company_routes(
 
     @app.post("/companies/<company_id>/users")
     def link_user(company_id: str):
+        require_idempotency_key(app)
         payload = app.current_event.json_body or {}
         user_id = payload.get("user_id")
         if not user_id:

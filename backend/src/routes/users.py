@@ -5,6 +5,7 @@ from ..models.common import UserStatus
 from ..models.user import UserCreate, UserUpdate
 from ..services.company_user_service import CompanyUserService
 from ..services.user_service import UserService
+from ..utils.idempotency import require_idempotency_key
 from ..utils.responses import success_response
 
 
@@ -15,6 +16,7 @@ def register_user_routes(
 ) -> None:
     @app.post("/users")
     def create_user():
+        require_idempotency_key(app)
         payload = UserCreate(**app.current_event.json_body)
         user = user_service.create_user(payload)
         return success_response(user.model_dump(by_alias=True), status_code=201)
@@ -26,12 +28,14 @@ def register_user_routes(
 
     @app.put("/users/<user_id>")
     def update_user(user_id: str):
+        require_idempotency_key(app)
         payload = UserUpdate(**app.current_event.json_body)
         user = user_service.update_user(user_id, payload)
         return success_response(user.model_dump(by_alias=True))
 
     @app.delete("/users/<user_id>")
     def delete_user(user_id: str):
+        require_idempotency_key(app)
         user_service.delete_user(user_id)
         return success_response({"message": "User deleted"})
 

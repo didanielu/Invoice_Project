@@ -11,7 +11,7 @@ from .utils.runtime import set_request_id
 
 @lru_cache
 def _get_app():
-    return create_app(include_health=True)
+    return create_app(include_health=True, include_docs=True)
 
 
 @logger.inject_lambda_context()

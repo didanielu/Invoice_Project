@@ -16,6 +16,7 @@ from .repositories.user_repository import UserRepository
 from .routes.auth import register_auth_routes
 from .routes.companies import register_company_routes
 from .routes.health import register_health_route
+from .routes.docs import register_docs_route
 from .routes.users import register_user_routes
 from .services.auth_service import AuthService
 from .services.cognito_service import CognitoService
@@ -79,12 +80,15 @@ def create_app(
     include_users: bool = False,
     include_auth: bool = False,
     include_health: bool = False,
+    include_docs: bool = False,
 ) -> APIGatewayRestResolver:
     deps = _build_dependencies()
     app = APIGatewayRestResolver()
     _register_exception_handlers(app)
     if include_health:
         register_health_route(app)
+    if include_docs:
+        register_docs_route(app)
 
     if include_companies:
         register_company_routes(app, deps["company_service"], deps["company_user_service"])

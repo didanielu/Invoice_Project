@@ -6,7 +6,7 @@ from typing import List
 from aws_lambda_powertools.metrics import MetricUnit
 from botocore.exceptions import ClientError
 
-from ..exceptions import ConflictError, NotFoundError
+from ..exceptions import ConflictError, NotFoundError, ServiceError
 from ..models.common import UserStatus
 from ..models.user import UserCreate, UserResponse, UserUpdate
 from ..observability import logger, metrics, tracer
@@ -23,8 +23,18 @@ class UserService:
     @tracer.capture_method
     def create_user(self, payload: UserCreate) -> UserResponse:
         user_id = identifiers.user_id()
-        cognito_user = self.cognito.create_user(payload.username, payload.email, payload.name, payload.lastname)
-        cognito_state = self.cognito.set_status(payload.username, payload.status)
+        try:
+            cognito_user = self.cognito.create_user(
+                payload.username, payload.email, payload.name, payload.lastname
+            )
+            cognito_state = self.cognito.set_status(payload.username, payload.status)
+        except ClientError as err:
+            error_code = err.response["Error"]["Code"]
+            if error_code == "UsernameExistsException":
+                logger.warning("Cognito username already exists", username=payload.username)
+                raise ConflictError("Username or email already exists") from err
+            logger.exception("Cognito operation failed", operation=err.operation_name)
+            raise ServiceError(f"Cognito error: {err.response['Error']['Message']}") from err
         attributes = {attr["Name"]: attr["Value"] for attr in cognito_user.get("Attributes", [])}
         item = {
             "UserId": user_id,

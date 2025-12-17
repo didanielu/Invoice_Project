@@ -51,6 +51,7 @@ definitions:
           - pip install --upgrade pip
           - pip install -r backend/requirements-dev.txt
           - pip install -r cdk/requirements.txt
+          - python scripts/generate_openapi.py
           - python scripts/validate_structure.py
           - cd backend
           - coverage run -m pytest

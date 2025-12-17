@@ -6,6 +6,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from .app import create_app
 from .observability import logger, metrics, tracer
+from .utils.idempotency import apply_idempotency
 from .utils.runtime import set_request_id
 
 
@@ -14,6 +15,7 @@ def _get_app():
     return create_app(include_companies=True)
 
 
+@apply_idempotency
 @logger.inject_lambda_context()
 @tracer.capture_lambda_handler
 @metrics.log_metrics(capture_cold_start_metric=True)

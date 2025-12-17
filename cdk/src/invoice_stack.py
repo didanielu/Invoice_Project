@@ -24,6 +24,11 @@ class InvoiceStack(Stack):
 
         project_root = Path(__file__).resolve().parents[2]
         backend_path = project_root / "backend"
+        ttl_by_env = {"prd": 24}
+        default_ttl = ttl_by_env.get(env_name, 1)
+        idempotency_ttl_hours = int(self.node.try_get_context("idempotency_ttl_hours") or default_ttl)
+        idempotency_ttl_seconds = idempotency_ttl_hours * 3600
+        idempotency_hmac_secret = self.node.try_get_context("idempotency_hmac_secret") or ""
 
         company_table = self._create_table(
             "CompanyTable",
@@ -48,6 +53,13 @@ class InvoiceStack(Stack):
             index_name="GSI1",
             partition_key=dynamodb.Attribute(name="UserId", type=dynamodb.AttributeType.STRING),
             sort_key=dynamodb.Attribute(name="CompanyId", type=dynamodb.AttributeType.STRING),
+        )
+
+        idempotency_table = self._create_table(
+            "IdempotencyTable",
+            table_name=f"Idempotency-{env_name}",
+            partition_key=("id", dynamodb.AttributeType.STRING),
+            time_to_live_attribute="expiration",
         )
 
         user_pool = cognito.UserPool(
@@ -77,9 +89,12 @@ class InvoiceStack(Stack):
             "COMPANY_TABLE_NAME": company_table.table_name,
             "USER_TABLE_NAME": user_table.table_name,
             "COMPANY_USER_TABLE_NAME": company_user_table.table_name,
+            "IDEMPOTENCY_TABLE_NAME": idempotency_table.table_name,
+            "IDEMPOTENCY_HMAC_SECRET": idempotency_hmac_secret,
             "COGNITO_USER_POOL_ID": user_pool.user_pool_id,
             "COGNITO_USER_POOL_CLIENT_ID": user_pool_client.user_pool_client_id,
             "POWERTOOLS_METRICS_NAMESPACE": "InvoiceCodex",
+            "POWERTOOLS_IDEMPOTENCY_EXPIRES_AFTER_SECONDS": str(idempotency_ttl_seconds),
         }
 
         company_lambda = self._create_lambda(
@@ -118,10 +133,11 @@ class InvoiceStack(Stack):
             timeout=Duration.seconds(10),
         )
 
-        self._grant_dynamodb_access(company_lambda, [company_table, user_table, company_user_table])
-        self._grant_dynamodb_access(user_lambda, [company_table, user_table, company_user_table])
-        self._grant_dynamodb_access(auth_lambda, [company_table, user_table, company_user_table])
-        self._grant_dynamodb_access(health_lambda, [company_table, user_table, company_user_table])
+        tables = [company_table, user_table, company_user_table, idempotency_table]
+        self._grant_dynamodb_access(company_lambda, tables)
+        self._grant_dynamodb_access(user_lambda, tables)
+        self._grant_dynamodb_access(auth_lambda, tables)
+        self._grant_dynamodb_access(health_lambda, tables)
 
         self._grant_cognito_admin(user_lambda, user_pool)
         self._grant_cognito_admin(auth_lambda, user_pool)
@@ -255,6 +271,7 @@ class InvoiceStack(Stack):
         table_name: str,
         partition_key: tuple[str, dynamodb.AttributeType],
         sort_key: tuple[str, dynamodb.AttributeType] | None = None,
+        time_to_live_attribute: str | None = None,
     ) -> dynamodb.Table:
         kwargs: dict = {
             "table_name": table_name,
@@ -264,6 +281,8 @@ class InvoiceStack(Stack):
         }
         if sort_key:
             kwargs["sort_key"] = dynamodb.Attribute(name=sort_key[0], type=sort_key[1])
+        if time_to_live_attribute:
+            kwargs["time_to_live_attribute"] = time_to_live_attribute
         return dynamodb.Table(self, id, **kwargs)
 
     def _create_lambda(

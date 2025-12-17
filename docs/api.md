@@ -1,10 +1,16 @@
 # Contratos API
 
+El contrato OpenAPI completo se genera desde los modelos Pydantic ejecutando `python scripts/generate_openapi.py`. El archivo resultante queda disponible en:
+
+- `docs/openapi.json`: úsalo como fuente para tu Developer Portal.
+- Endpoint `GET /docs/openapi.json`: expuesto públicamente desde la Lambda de health para integraciones automáticas.
+
 ## Convenciones generales
 
 - Respuestas JSON con `application/json`.
 - Errores controlados devuelven `status="error"` y `data.message` con el detalle.
 - Todos los endpoints requieren token Cognito (JWT) **excepto** `POST /users`, `/auth/login`, `/auth/logout` y `/health`.
+- Toda operación que modifica estado (`POST`, `PUT`, `DELETE`) debe enviar el header `x-idempotency-key`. El formato es `REQ-<firma>-<uuid>` donde `firma` es los primeros 24 caracteres del `HMAC-SHA256` calculado sobre el body crudo usando el secreto compartido (`IDEMPOTENCY_HMAC_SECRET`). Si la firma no coincide con el payload, el request se rechaza.
 - Los identificadores siguen el formato `COMPANY#<uuid>` y `USER#<uuid>`.
 - Todas las respuestas respetan el envoltorio:
 
@@ -18,6 +24,21 @@
 ```
 
 En caso de error `status` será `"error"` y `data` contendrá `{ "message": "<detalle>" }`.
+
+### Generar el x-idempotency-key en Postman
+
+```javascript
+const uuid = require('uuid');
+const CryptoJS = require('crypto-js');
+const rawBody = pm.request.body ? pm.request.body.raw : '';
+const secret = pm.environment.get('idempotency_secret'); // Define este valor en el entorno
+const signature = CryptoJS.HmacSHA256(rawBody || '', secret).toString(CryptoJS.enc.Hex).substr(0, 24);
+const idempotencyKey = `REQ-${signature}-${uuid.v4()}`;
+pm.environment.set('idempotency_key', idempotencyKey);
+pm.request.headers.upsert({ key: 'x-idempotency-key', value: idempotencyKey });
+```
+
+Reutiliza `{{idempotency_key}}` si necesitas reenviar exactamente el mismo request; cualquier cambio en el body generará una firma distinta.
 
 ## Compañías
 
