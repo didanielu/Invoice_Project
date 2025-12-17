@@ -84,7 +84,9 @@ def test_update_user_status_updates_cognito(dynamodb_resource):
         )
     )
 
-    updated = service.update_user(created.user_id, UserUpdate(status=UserStatus.BLOCKED))
+    updated = service.update_user(
+        created.user_id, UserUpdate(status=UserStatus.BLOCKED)
+    )
 
     assert updated.status == UserStatus.BLOCKED
     assert updated.cognito_status == "ENABLED"

@@ -19,16 +19,22 @@ from constructs import Construct
 
 
 class InvoiceStack(Stack):
-    def __init__(self, scope: Construct, construct_id: str, *, env_name: str, **kwargs) -> None:
+    def __init__(
+        self, scope: Construct, construct_id: str, *, env_name: str, **kwargs
+    ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         project_root = Path(__file__).resolve().parents[2]
         backend_path = project_root / "backend"
         ttl_by_env = {"prd": 24}
         default_ttl = ttl_by_env.get(env_name, 1)
-        idempotency_ttl_hours = int(self.node.try_get_context("idempotency_ttl_hours") or default_ttl)
+        idempotency_ttl_hours = int(
+            self.node.try_get_context("idempotency_ttl_hours") or default_ttl
+        )
         idempotency_ttl_seconds = idempotency_ttl_hours * 3600
-        idempotency_hmac_secret = self.node.try_get_context("idempotency_hmac_secret") or ""
+        idempotency_hmac_secret = (
+            self.node.try_get_context("idempotency_hmac_secret") or ""
+        )
 
         company_table = self._create_table(
             "CompanyTable",
@@ -51,8 +57,12 @@ class InvoiceStack(Stack):
 
         company_user_table.add_global_secondary_index(
             index_name="GSI1",
-            partition_key=dynamodb.Attribute(name="UserId", type=dynamodb.AttributeType.STRING),
-            sort_key=dynamodb.Attribute(name="CompanyId", type=dynamodb.AttributeType.STRING),
+            partition_key=dynamodb.Attribute(
+                name="UserId", type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="CompanyId", type=dynamodb.AttributeType.STRING
+            ),
         )
 
         idempotency_table = self._create_table(
@@ -68,18 +78,24 @@ class InvoiceStack(Stack):
             user_pool_name=f"InvoiceCodex-{env_name}",
             self_sign_up_enabled=False,
             sign_in_aliases=cognito.SignInAliases(username=True, email=True),
-            removal_policy=RemovalPolicy.DESTROY if env_name != 'prd' else RemovalPolicy.RETAIN,
+            removal_policy=RemovalPolicy.DESTROY
+            if env_name != "prd"
+            else RemovalPolicy.RETAIN,
             standard_attributes=cognito.StandardAttributes(
                 email=cognito.StandardAttribute(required=True, mutable=True),
                 family_name=cognito.StandardAttribute(required=True, mutable=True),
                 given_name=cognito.StandardAttribute(required=True, mutable=True),
             ),
-            password_policy=cognito.PasswordPolicy(min_length=10, require_digits=True, require_lowercase=True),
+            password_policy=cognito.PasswordPolicy(
+                min_length=10, require_digits=True, require_lowercase=True
+            ),
             account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
         )
         user_pool_client = user_pool.add_client(
             "InvoiceUserPoolClient",
-            auth_flows=cognito.AuthFlow(admin_user_password=True, user_password=True, user_srp=True),
+            auth_flows=cognito.AuthFlow(
+                admin_user_password=True, user_password=True, user_srp=True
+            ),
             generate_secret=False,
             prevent_user_existence_errors=True,
         )
@@ -94,7 +110,9 @@ class InvoiceStack(Stack):
             "COGNITO_USER_POOL_ID": user_pool.user_pool_id,
             "COGNITO_USER_POOL_CLIENT_ID": user_pool_client.user_pool_client_id,
             "POWERTOOLS_METRICS_NAMESPACE": "InvoiceCodex",
-            "POWERTOOLS_IDEMPOTENCY_EXPIRES_AFTER_SECONDS": str(idempotency_ttl_seconds),
+            "POWERTOOLS_IDEMPOTENCY_EXPIRES_AFTER_SECONDS": str(
+                idempotency_ttl_seconds
+            ),
         }
 
         company_lambda = self._create_lambda(
@@ -102,7 +120,10 @@ class InvoiceStack(Stack):
             entry=str(backend_path),
             index="src/company_lambda.py",
             function_name=f"CompanyApi-{env_name}",
-            environment={**lambda_environment, "POWERTOOLS_SERVICE_NAME": "company-api"},
+            environment={
+                **lambda_environment,
+                "POWERTOOLS_SERVICE_NAME": "company-api",
+            },
         )
 
         user_lambda = self._create_lambda(
@@ -162,7 +183,9 @@ class InvoiceStack(Stack):
             ),
             deploy_options=apigateway.StageOptions(
                 stage_name=env_name,
-                access_log_destination=apigateway.LogGroupLogDestination(access_log_group),
+                access_log_destination=apigateway.LogGroupLogDestination(
+                    access_log_group
+                ),
                 access_log_format=apigateway.AccessLogFormat.json_with_standard_fields(
                     caller=False,
                     user=False,
@@ -193,7 +216,11 @@ class InvoiceStack(Stack):
         health_integration = apigateway.LambdaIntegration(health_lambda)
 
         health = api.root.add_resource("health")
-        health.add_method("GET", health_integration, authorization_type=apigateway.AuthorizationType.NONE)
+        health.add_method(
+            "GET",
+            health_integration,
+            authorization_type=apigateway.AuthorizationType.NONE,
+        )
 
         companies = api.root.add_resource("companies")
         companies.add_method(
@@ -231,7 +258,11 @@ class InvoiceStack(Stack):
         )
 
         users = api.root.add_resource("users")
-        users.add_method("POST", user_integration, authorization_type=apigateway.AuthorizationType.NONE)
+        users.add_method(
+            "POST",
+            user_integration,
+            authorization_type=apigateway.AuthorizationType.NONE,
+        )
         users.add_method(
             "GET",
             user_integration,
@@ -257,12 +288,22 @@ class InvoiceStack(Stack):
         auth = api.root.add_resource("auth")
         auth_login = auth.add_resource("login")
         auth_logout = auth.add_resource("logout")
-        auth_login.add_method("POST", auth_integration, authorization_type=apigateway.AuthorizationType.NONE)
-        auth_logout.add_method("POST", auth_integration, authorization_type=apigateway.AuthorizationType.NONE)
+        auth_login.add_method(
+            "POST",
+            auth_integration,
+            authorization_type=apigateway.AuthorizationType.NONE,
+        )
+        auth_logout.add_method(
+            "POST",
+            auth_integration,
+            authorization_type=apigateway.AuthorizationType.NONE,
+        )
 
         cdk.CfnOutput(self, "ApiUrl", value=api.url)
         cdk.CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
-        cdk.CfnOutput(self, "UserPoolClientId", value=user_pool_client.user_pool_client_id)
+        cdk.CfnOutput(
+            self, "UserPoolClientId", value=user_pool_client.user_pool_client_id
+        )
 
     def _create_table(
         self,
@@ -275,7 +316,9 @@ class InvoiceStack(Stack):
     ) -> dynamodb.Table:
         kwargs: dict = {
             "table_name": table_name,
-            "partition_key": dynamodb.Attribute(name=partition_key[0], type=partition_key[1]),
+            "partition_key": dynamodb.Attribute(
+                name=partition_key[0], type=partition_key[1]
+            ),
             "billing_mode": dynamodb.BillingMode.PAY_PER_REQUEST,
             "removal_policy": RemovalPolicy.DESTROY,
         }
@@ -326,12 +369,16 @@ class InvoiceStack(Stack):
         )
 
     def _grant_dynamodb_access(
-        self, lambda_function: lambda_python.PythonFunction, tables: list[dynamodb.Table]
+        self,
+        lambda_function: lambda_python.PythonFunction,
+        tables: list[dynamodb.Table],
     ) -> None:
         for table in tables:
             table.grant_read_write_data(lambda_function)
 
-    def _grant_cognito_admin(self, lambda_function: lambda_python.PythonFunction, user_pool: cognito.UserPool) -> None:
+    def _grant_cognito_admin(
+        self, lambda_function: lambda_python.PythonFunction, user_pool: cognito.UserPool
+    ) -> None:
         lambda_function.add_to_role_policy(
             iam.PolicyStatement(
                 actions=[
@@ -347,7 +394,9 @@ class InvoiceStack(Stack):
             )
         )
 
-    def _grant_cognito_basic(self, lambda_function: lambda_python.PythonFunction, user_pool: cognito.UserPool) -> None:
+    def _grant_cognito_basic(
+        self, lambda_function: lambda_python.PythonFunction, user_pool: cognito.UserPool
+    ) -> None:
         lambda_function.add_to_role_policy(
             iam.PolicyStatement(
                 actions=[

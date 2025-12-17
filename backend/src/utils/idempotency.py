@@ -23,10 +23,10 @@ except Exception:
     )
 
 from ..config import get_settings
-from ..exceptions import BadRequestError, ConflictError, ServiceError
+from ..exceptions import BadRequestError  # , ConflictError, ServiceError
 from ..observability import logger
 from ..utils.responses import error_response
-from ..utils.runtime import set_request_id, get_request_id
+from ..utils.runtime import set_request_id  # , get_request_id
 
 HEADER_NAME = "x-idempotency-key"
 SETTINGS = get_settings()
@@ -62,9 +62,13 @@ def apply_idempotency(handler: Callable):
         try:
             return decorated(event, context)
         except IdempotencyValidationError as exc:
-            logger.warning("Idempotency key reused with different payload", error=str(exc))
+            logger.warning(
+                "Idempotency key reused with different payload", error=str(exc)
+            )
             return _to_lambda_response(
-                error_response("x-idempotency-key does not match request payload", status_code=400)
+                error_response(
+                    "x-idempotency-key does not match request payload", status_code=400
+                )
             )
         except IdempotencyAlreadyInProgressError as exc:
             logger.info("Idempotent request already in progress", error=str(exc))
@@ -76,7 +80,9 @@ def apply_idempotency(handler: Callable):
             )
         except Exception as exc:
             logger.exception("Unexpected idempotency error", error=str(exc))
-            return _to_lambda_response(error_response("Idempotency failure", status_code=500))
+            return _to_lambda_response(
+                error_response("Idempotency failure", status_code=500)
+            )
 
     return wrapper
 
@@ -156,9 +162,8 @@ def _normalize_body(raw_body) -> str:
 
 
 def _ensure_request_id(event: dict, context) -> None:
-    request_id = (
-        event.get("requestContext", {}).get("requestId")
-        or getattr(context, "aws_request_id", None)
+    request_id = event.get("requestContext", {}).get("requestId") or getattr(
+        context, "aws_request_id", None
     )
     set_request_id(request_id)
     if request_id:

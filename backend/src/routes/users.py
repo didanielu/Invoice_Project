@@ -41,7 +41,9 @@ def register_user_routes(
 
     @app.get("/users")
     def list_users():
-        status_param = app.current_event.get_query_string_value(name="status", default_value=None)
+        status_param = app.current_event.get_query_string_value(
+            name="status", default_value=None
+        )
         try:
             status = UserStatus(status_param) if status_param else None
         except ValueError as exc:
@@ -52,4 +54,6 @@ def register_user_routes(
     @app.get("/users/<user_id>/companies")
     def list_user_companies(user_id: str):
         companies = company_user_service.list_companies_for_user(user_id)
-        return success_response([company.model_dump(by_alias=True) for company in companies])
+        return success_response(
+            [company.model_dump(by_alias=True) for company in companies]
+        )

@@ -306,8 +306,12 @@ def write_file(path: Path, content: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Genera scaffolding para un nuevo CRUD.")
-    parser.add_argument("name", help="Nombre singular en PascalCase o snake_case (por ejemplo Invoice)")
+    parser = argparse.ArgumentParser(
+        description="Genera scaffolding para un nuevo CRUD."
+    )
+    parser.add_argument(
+        "name", help="Nombre singular en PascalCase o snake_case (por ejemplo Invoice)"
+    )
     parser.add_argument(
         "--plural",
         help="Plural para las rutas (por ejemplo invoices). Por defecto se infiere agregando 's'.",
@@ -337,7 +341,9 @@ def main() -> None:
 
     files = {
         BACKEND_SRC / "models" / f"{entity_snake}.py": MODEL_TEMPLATE,
-        BACKEND_SRC / "repositories" / f"{entity_snake}_repository.py": REPOSITORY_TEMPLATE,
+        BACKEND_SRC
+        / "repositories"
+        / f"{entity_snake}_repository.py": REPOSITORY_TEMPLATE,
         BACKEND_SRC / "services" / f"{entity_snake}_service.py": SERVICE_TEMPLATE,
         BACKEND_SRC / "routes" / f"{entity_plural_snake}.py": ROUTES_TEMPLATE,
         BACKEND_SRC / f"{entity_snake}_lambda.py": LAMBDA_TEMPLATE,

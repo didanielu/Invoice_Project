@@ -10,7 +10,9 @@ from ..services.auth_service import AuthService
 from ..utils.responses import success_response
 
 
-def register_auth_routes(app: APIGatewayRestResolver, auth_service: AuthService) -> None:
+def register_auth_routes(
+    app: APIGatewayRestResolver, auth_service: AuthService
+) -> None:
     @app.post("/auth/login")
     def login():
         payload = LoginRequest(**app.current_event.json_body)

@@ -29,10 +29,14 @@ class CognitoService:
 
     def set_status(self, username: str, status: UserStatus) -> str:
         if status in (UserStatus.BLOCKED, UserStatus.DELETED, UserStatus.PENDING):
-            self.client.admin_disable_user(UserPoolId=self.user_pool_id, Username=username)
+            self.client.admin_disable_user(
+                UserPoolId=self.user_pool_id, Username=username
+            )
             return "DISABLED"
         elif status == UserStatus.ACTIVE:
-            self.client.admin_enable_user(UserPoolId=self.user_pool_id, Username=username)
+            self.client.admin_enable_user(
+                UserPoolId=self.user_pool_id, Username=username
+            )
             return "ENABLED"
         return "UNKNOWN"
 

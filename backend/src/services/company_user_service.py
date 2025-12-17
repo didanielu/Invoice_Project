@@ -35,7 +35,9 @@ class CompanyUserService:
             self.junction_repo.link(company_id, user_id)
         except ClientError as err:
             if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
-                raise ConflictError(f"User {user_id} already linked to company {company_id}") from err
+                raise ConflictError(
+                    f"User {user_id} already linked to company {company_id}"
+                ) from err
             raise
         metrics.add_metric("CompanyUserLinked", MetricUnit.Count, 1)
         logger.info("User linked to company", company_id=company_id, user_id=user_id)
@@ -49,7 +51,7 @@ class CompanyUserService:
         for rel in relations:
             user = self.user_repo.get(rel["UserId"])
             if user:
-                    users.append(UserResponse(**user))
+                users.append(UserResponse(**user))
         return users
 
     @tracer.capture_method

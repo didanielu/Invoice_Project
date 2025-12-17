@@ -31,11 +31,17 @@ class UserService:
         except ClientError as err:
             error_code = err.response["Error"]["Code"]
             if error_code == "UsernameExistsException":
-                logger.warning("Cognito username already exists", username=payload.username)
+                logger.warning(
+                    "Cognito username already exists", username=payload.username
+                )
                 raise ConflictError("Username or email already exists") from err
             logger.exception("Cognito operation failed", operation=err.operation_name)
-            raise ServiceError(f"Cognito error: {err.response['Error']['Message']}") from err
-        attributes = {attr["Name"]: attr["Value"] for attr in cognito_user.get("Attributes", [])}
+            raise ServiceError(
+                f"Cognito error: {err.response['Error']['Message']}"
+            ) from err
+        attributes = {
+            attr["Name"]: attr["Value"] for attr in cognito_user.get("Attributes", [])
+        }
         item = {
             "UserId": user_id,
             **payload.model_dump(),
@@ -70,11 +76,15 @@ class UserService:
             return UserResponse(**existing)
         update_payload = dict(updates)
         if "status" in updates:
-            new_state = self.cognito.set_status(existing["username"], UserStatus(updates["status"]))
+            new_state = self.cognito.set_status(
+                existing["username"], UserStatus(updates["status"])
+            )
             update_payload["cognito_status"] = new_state
             update_payload["cognito_synced_at"] = int(time.time())
         updated = self.repository.update(user_id, update_payload)
-        logger.info("User updated", user_id=user_id, changes=list(update_payload.keys()))
+        logger.info(
+            "User updated", user_id=user_id, changes=list(update_payload.keys())
+        )
         return UserResponse(**updated)
 
     @tracer.capture_method

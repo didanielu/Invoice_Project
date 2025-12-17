@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 import boto3
-from boto3.dynamodb.conditions import Key
+# from boto3.dynamodb.conditions import Key
 
 
 class DynamoRepository:
@@ -17,7 +17,9 @@ class DynamoRepository:
     def table(self):
         return self._table
 
-    def put_item(self, item: Dict[str, Any], condition_expression: Optional[Any] = None) -> None:
+    def put_item(
+        self, item: Dict[str, Any], condition_expression: Optional[Any] = None
+    ) -> None:
         params: Dict[str, Any] = {"Item": item}
         if condition_expression is not None:
             params["ConditionExpression"] = condition_expression
@@ -49,7 +51,9 @@ class DynamoRepository:
         response = self._table.update_item(**params)
         return response.get("Attributes", {})
 
-    def query(self, key_condition_expression, index_name: Optional[str] = None) -> list[Dict[str, Any]]:
+    def query(
+        self, key_condition_expression, index_name: Optional[str] = None
+    ) -> list[Dict[str, Any]]:
         params: Dict[str, Any] = {"KeyConditionExpression": key_condition_expression}
         if index_name:
             params["IndexName"] = index_name

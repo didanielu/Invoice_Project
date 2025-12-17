@@ -39,7 +39,9 @@ class CompanyService:
         return CompanyResponse(**item)
 
     @tracer.capture_method
-    def update_company(self, company_id: str, payload: CompanyUpdate) -> CompanyResponse:
+    def update_company(
+        self, company_id: str, payload: CompanyUpdate
+    ) -> CompanyResponse:
         current = self.repository.get(company_id)
         if not current:
             raise NotFoundError(f"Company {company_id} not found")
@@ -47,7 +49,9 @@ class CompanyService:
         if not updates:
             return CompanyResponse(**current)
         updated = self.repository.update(company_id, updates)
-        logger.info("Company updated", company_id=company_id, changes=list(updates.keys()))
+        logger.info(
+            "Company updated", company_id=company_id, changes=list(updates.keys())
+        )
         return CompanyResponse(**updated)
 
     @tracer.capture_method
@@ -60,6 +64,8 @@ class CompanyService:
         logger.info("Company deleted", company_id=company_id)
 
     @tracer.capture_method
-    def list_companies(self, status: CompanyStatus | None = None) -> List[CompanyResponse]:
+    def list_companies(
+        self, status: CompanyStatus | None = None
+    ) -> List[CompanyResponse]:
         items = self.repository.list(status.value if status else None)
         return [CompanyResponse(**item) for item in items]

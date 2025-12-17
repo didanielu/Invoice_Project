@@ -40,15 +40,23 @@ SETTINGS = get_settings()
 def _build_dependencies() -> ApplicationDependencies:
     dynamodb_resource = boto3.resource("dynamodb", region_name=SETTINGS.region_name)
 
-    company_repository = CompanyRepository(SETTINGS.company_table_name, dynamodb_resource)
+    company_repository = CompanyRepository(
+        SETTINGS.company_table_name, dynamodb_resource
+    )
     user_repository = UserRepository(SETTINGS.user_table_name, dynamodb_resource)
-    company_user_repository = CompanyUserRepository(SETTINGS.company_user_table_name, dynamodb_resource)
+    company_user_repository = CompanyUserRepository(
+        SETTINGS.company_user_table_name, dynamodb_resource
+    )
     cognito_service = CognitoService(SETTINGS.cognito_user_pool_id)
 
     company_service = CompanyService(company_repository)
     user_service = UserService(user_repository, cognito_service)
-    company_user_service = CompanyUserService(company_user_repository, company_repository, user_repository)
-    auth_service = AuthService(SETTINGS.cognito_user_pool_id, SETTINGS.cognito_user_pool_client_id)
+    company_user_service = CompanyUserService(
+        company_user_repository, company_repository, user_repository
+    )
+    auth_service = AuthService(
+        SETTINGS.cognito_user_pool_id, SETTINGS.cognito_user_pool_client_id
+    )
     return {
         "company_service": company_service,
         "user_service": user_service,
@@ -91,7 +99,9 @@ def create_app(
         register_docs_route(app)
 
     if include_companies:
-        register_company_routes(app, deps["company_service"], deps["company_user_service"])
+        register_company_routes(
+            app, deps["company_service"], deps["company_user_service"]
+        )
     if include_users:
         register_user_routes(app, deps["user_service"], deps["company_user_service"])
     if include_auth:

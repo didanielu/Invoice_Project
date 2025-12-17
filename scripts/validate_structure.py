@@ -44,13 +44,21 @@ def main() -> None:
         file_path = lambda_files[name]
         content = file_path.read_text(encoding="utf-8")
         if "create_app(" not in content:
-            errors.append(f"{_relative(file_path)} must call create_app() to register routes")
+            errors.append(
+                f"{_relative(file_path)} must call create_app() to register routes"
+            )
         if "app.resolve" not in content:
-            errors.append(f"{_relative(file_path)} must resolve requests via app.resolve(...)")
+            errors.append(
+                f"{_relative(file_path)} must resolve requests via app.resolve(...)"
+            )
 
-    scaffolding_doc = (PROJECT_ROOT / "docs" / "scaffolding.md").read_text(encoding="utf-8")
+    scaffolding_doc = (PROJECT_ROOT / "docs" / "scaffolding.md").read_text(
+        encoding="utf-8"
+    )
     if "scaffold_entity.py" not in scaffolding_doc:
-        errors.append("docs/scaffolding.md must mention scaffold_entity.py to guide onboarding")
+        errors.append(
+            "docs/scaffolding.md must mention scaffold_entity.py to guide onboarding"
+        )
 
     if errors:
         print("❌ Structural validation failed:")

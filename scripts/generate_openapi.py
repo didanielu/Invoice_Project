@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 from copy import deepcopy
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Dict
 
@@ -14,10 +15,21 @@ API_SPEC_DIR = BACKEND_SRC / "api_spec"
 
 sys.path.insert(0, str(BACKEND_SRC))
 
-from models.auth import LoginRequest, LogoutRequest
-from models.common import CompanyStatus, UserStatus
-from models.company import CompanyCreate, CompanyResponse, CompanyUpdate
-from models.user import UserCreate, UserResponse, UserUpdate
+auth_models = import_module("models.auth")
+common_models = import_module("models.common")
+company_models = import_module("models.company")
+user_models = import_module("models.user")
+
+LoginRequest = auth_models.LoginRequest
+LogoutRequest = auth_models.LogoutRequest
+CompanyStatus = common_models.CompanyStatus
+UserStatus = common_models.UserStatus
+CompanyCreate = company_models.CompanyCreate
+CompanyResponse = company_models.CompanyResponse
+CompanyUpdate = company_models.CompanyUpdate
+UserCreate = user_models.UserCreate
+UserResponse = user_models.UserResponse
+UserUpdate = user_models.UserUpdate
 
 
 def register_model(model, components: Dict[str, Any]) -> Dict[str, str]:
@@ -136,7 +148,10 @@ def build_spec() -> Dict[str, Any]:
                 "get": {
                     "summary": "Health check",
                     "responses": standard_responses(
-                        {"type": "object", "properties": {"status": {"type": "string"}}},
+                        {
+                            "type": "object",
+                            "properties": {"status": {"type": "string"}},
+                        },
                         "Service is healthy",
                     ),
                 }
@@ -178,7 +193,10 @@ def build_spec() -> Dict[str, Any]:
                         },
                     },
                     "responses": standard_responses(
-                        {"type": "object", "properties": {"message": {"type": "string"}}},
+                        {
+                            "type": "object",
+                            "properties": {"message": {"type": "string"}},
+                        },
                         "Logout confirmation",
                     ),
                 }
@@ -187,7 +205,9 @@ def build_spec() -> Dict[str, Any]:
                 "get": {
                     "summary": "List companies",
                     "parameters": [status_query_param(CompanyStatus)],
-                    "responses": standard_responses(list_companies_schema, "Company list"),
+                    "responses": standard_responses(
+                        list_companies_schema, "Company list"
+                    ),
                 },
                 "post": {
                     "summary": "Create company",
@@ -212,7 +232,9 @@ def build_spec() -> Dict[str, Any]:
                 ],
                 "get": {
                     "summary": "Get company",
-                    "responses": standard_responses(company_response_ref, "Company detail"),
+                    "responses": standard_responses(
+                        company_response_ref, "Company detail"
+                    ),
                 },
                 "put": {
                     "summary": "Update company",
@@ -221,13 +243,18 @@ def build_spec() -> Dict[str, Any]:
                         "required": True,
                         "content": {"application/json": {"schema": company_update_ref}},
                     },
-                    "responses": standard_responses(company_response_ref, "Company updated"),
+                    "responses": standard_responses(
+                        company_response_ref, "Company updated"
+                    ),
                 },
                 "delete": {
                     "summary": "Delete company",
                     "parameters": [idempotency_header_param()],
                     "responses": standard_responses(
-                        {"type": "object", "properties": {"message": {"type": "string"}}},
+                        {
+                            "type": "object",
+                            "properties": {"message": {"type": "string"}},
+                        },
                         "Company deleted",
                     ),
                 },
@@ -257,7 +284,10 @@ def build_spec() -> Dict[str, Any]:
                         },
                     },
                     "responses": standard_responses(
-                        {"type": "object", "properties": {"message": {"type": "string"}}},
+                        {
+                            "type": "object",
+                            "properties": {"message": {"type": "string"}},
+                        },
                         "Link confirmation",
                         status_code=201,
                     ),
@@ -311,7 +341,10 @@ def build_spec() -> Dict[str, Any]:
                     "summary": "Delete user",
                     "parameters": [idempotency_header_param()],
                     "responses": standard_responses(
-                        {"type": "object", "properties": {"message": {"type": "string"}}},
+                        {
+                            "type": "object",
+                            "properties": {"message": {"type": "string"}},
+                        },
                         "User deletion",
                     ),
                 },
@@ -327,7 +360,9 @@ def build_spec() -> Dict[str, Any]:
                 ],
                 "get": {
                     "summary": "List companies for user",
-                    "responses": standard_responses(list_companies_schema, "User companies"),
+                    "responses": standard_responses(
+                        list_companies_schema, "User companies"
+                    ),
                 },
             },
             "/docs/openapi.json": {
@@ -336,7 +371,9 @@ def build_spec() -> Dict[str, Any]:
                     "responses": {
                         "200": {
                             "description": "OpenAPI document",
-                            "content": {"application/json": {"schema": {"type": "object"}}},
+                            "content": {
+                                "application/json": {"schema": {"type": "object"}}
+                            },
                         }
                     },
                 }

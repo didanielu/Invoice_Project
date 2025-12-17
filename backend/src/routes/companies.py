@@ -41,13 +41,17 @@ def register_company_routes(
 
     @app.get("/companies")
     def list_companies():
-        status_param = app.current_event.get_query_string_value(name="status", default_value=None)
+        status_param = app.current_event.get_query_string_value(
+            name="status", default_value=None
+        )
         try:
             status = CompanyStatus(status_param) if status_param else None
         except ValueError as exc:
             raise BadRequestError("Invalid status filter") from exc
         companies = company_service.list_companies(status)
-        return success_response([company.model_dump(by_alias=True) for company in companies])
+        return success_response(
+            [company.model_dump(by_alias=True) for company in companies]
+        )
 
     @app.post("/companies/<company_id>/users")
     def link_user(company_id: str):

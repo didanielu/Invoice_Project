@@ -1767,11 +1767,7 @@
             "title": "Logo"
           },
           "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CompanyStatus"
-              }
-            ],
+            "$ref": "#/components/schemas/CompanyStatus",
             "default": "ACTIVE"
           },
           "address": {
@@ -1917,11 +1913,7 @@
             "title": "Logo"
           },
           "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CompanyStatus"
-              }
-            ],
+            "$ref": "#/components/schemas/CompanyStatus",
             "default": "ACTIVE"
           },
           "address": {
@@ -1981,11 +1973,7 @@
             "type": "string"
           },
           "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserStatus"
-              }
-            ],
+            "$ref": "#/components/schemas/UserStatus",
             "default": "PENDING"
           }
         },
@@ -2083,11 +2071,7 @@
             "type": "string"
           },
           "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserStatus"
-              }
-            ],
+            "$ref": "#/components/schemas/UserStatus",
             "default": "PENDING"
           },
           "UserId": {

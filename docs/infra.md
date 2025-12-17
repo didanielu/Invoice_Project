@@ -12,7 +12,7 @@
 | DynamoDB `Company-<env>` | Billing `PAY_PER_REQUEST`, PK `CompanyId`. |
 | DynamoDB `User-<env>` | Billing `PAY_PER_REQUEST`, PK `UserId`. |
 | DynamoDB `CompanyUser-<env>` | PK `CompanyId`, SK `UserId`, GSI para consultas por usuario. |
-| Cognito User Pool + App Client | Sign-up administrado vía API. | 
+| Cognito User Pool + App Client | Sign-up administrado vía API. |
 | Lambda Functions | Cuatro funciones (`CompanyApi-{env}`, `UserApi-{env}`, `AuthApi-{env}`, `HealthApi-{env}`) definidas desde `backend/src/`, runtime Python 3.11, tracing activo y Powertools (logger/metrics/tracer). |
 | API Gateway REST | Integra la Lambda, registra access logs en CloudWatch y habilita métricas/logging a nivel de Stage (authorizer Cognito global salvo `POST /users`). |
 

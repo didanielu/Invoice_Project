@@ -18,9 +18,8 @@ def _get_app():
 @tracer.capture_lambda_handler
 @metrics.log_metrics(capture_cold_start_metric=True)
 def lambda_handler(event: dict, context: LambdaContext):
-    request_id = (
-        event.get("requestContext", {}).get("requestId")
-        or getattr(context, "aws_request_id", None)
+    request_id = event.get("requestContext", {}).get("requestId") or getattr(
+        context, "aws_request_id", None
     )
     set_request_id(request_id)
     if request_id:
