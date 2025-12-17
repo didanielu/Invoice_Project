@@ -118,6 +118,7 @@ def require_idempotency_key(app) -> str:
             body_preview=raw_body[:128],
         )
         _validate_hmac_signature(header_value, raw_body)
+    _inject_idempotency_header(app, header_value)
     return header_value
 
 
@@ -168,6 +169,25 @@ def _ensure_request_id(event: dict, context) -> None:
     set_request_id(request_id)
     if request_id:
         logger.append_keys(request_id=request_id)
+
+
+def _inject_idempotency_header(app, header_value: str) -> None:
+    """Normalize header casing so Powertools can extract it via JMESPath."""
+    try:
+        headers = app.current_event.headers or {}
+        headers[HEADER_NAME] = header_value
+        app.current_event.headers = headers
+    except Exception:
+        pass
+    original_event = getattr(app.current_event, "_original_event", {})
+    if isinstance(original_event, dict):
+        headers = original_event.setdefault("headers", {})
+        headers[HEADER_NAME] = header_value
+    # Also update resolver event if available
+    resolver_event = getattr(app, "_event", None)
+    if isinstance(resolver_event, dict):
+        headers = resolver_event.setdefault("headers", {})
+        headers[HEADER_NAME] = header_value
 
 
 def _to_lambda_response(response) -> dict:
