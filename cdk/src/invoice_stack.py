@@ -20,7 +20,14 @@ from constructs import Construct
 
 class InvoiceStack(Stack):
     def __init__(
-        self, scope: Construct, construct_id: str, *, env_name: str, **kwargs
+        self,
+        scope: Construct,
+        construct_id: str,
+        *,
+        env_name: str,
+        user_pool: cognito.UserPool,
+        user_pool_client: cognito.UserPoolClient,
+        **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
@@ -34,6 +41,9 @@ class InvoiceStack(Stack):
         idempotency_ttl_seconds = idempotency_ttl_hours * 3600
         idempotency_hmac_secret = (
             self.node.try_get_context("idempotency_hmac_secret") or ""
+        )
+        max_login_attempts = int(
+            self.node.try_get_context("auth_max_login_attempts") or 3
         )
 
         company_table = self._create_table(
@@ -65,6 +75,12 @@ class InvoiceStack(Stack):
             ),
         )
 
+        feature_flags_table = self._create_table(
+            "FeatureFlagsTable",
+            table_name=f"FeatureFlags-{env_name}",
+            partition_key=("flag", dynamodb.AttributeType.STRING),
+        )
+
         idempotency_table = self._create_table(
             "IdempotencyTable",
             table_name=f"Idempotency-{env_name}",
@@ -72,32 +88,10 @@ class InvoiceStack(Stack):
             time_to_live_attribute="expiration",
         )
 
-        user_pool = cognito.UserPool(
-            self,
-            "InvoiceUserPool",
-            user_pool_name=f"InvoiceCodex-{env_name}",
-            self_sign_up_enabled=False,
-            sign_in_aliases=cognito.SignInAliases(username=True, email=True),
-            removal_policy=RemovalPolicy.DESTROY
-            if env_name != "prd"
-            else RemovalPolicy.RETAIN,
-            standard_attributes=cognito.StandardAttributes(
-                email=cognito.StandardAttribute(required=True, mutable=True),
-                family_name=cognito.StandardAttribute(required=True, mutable=True),
-                given_name=cognito.StandardAttribute(required=True, mutable=True),
-            ),
-            password_policy=cognito.PasswordPolicy(
-                min_length=10, require_digits=True, require_lowercase=True
-            ),
-            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
-        )
-        user_pool_client = user_pool.add_client(
-            "InvoiceUserPoolClient",
-            auth_flows=cognito.AuthFlow(
-                admin_user_password=True, user_password=True, user_srp=True
-            ),
-            generate_secret=False,
-            prevent_user_existence_errors=True,
+        auth_attempts_table = self._create_table(
+            "AuthAttemptsTable",
+            table_name=f"AuthAttempts-{env_name}",
+            partition_key=("Username", dynamodb.AttributeType.STRING),
         )
 
         lambda_environment = {
@@ -105,8 +99,15 @@ class InvoiceStack(Stack):
             "COMPANY_TABLE_NAME": company_table.table_name,
             "USER_TABLE_NAME": user_table.table_name,
             "COMPANY_USER_TABLE_NAME": company_user_table.table_name,
+            "FEATURE_FLAGS_TABLE_NAME": feature_flags_table.table_name,
+            "FEATURE_FLAGS_TENANT_CLAIM": "custom:company_id",
+            "FEATURE_FLAGS_PLAN_CLAIM": "custom:plan_id",
+            "FEATURE_FLAGS_TENANT_HEADER": "x-company-id",
+            "FEATURE_FLAGS_PLAN_HEADER": "x-plan-id",
             "IDEMPOTENCY_TABLE_NAME": idempotency_table.table_name,
             "IDEMPOTENCY_HMAC_SECRET": idempotency_hmac_secret,
+            "AUTH_ATTEMPTS_TABLE_NAME": auth_attempts_table.table_name,
+            "AUTH_MAX_LOGIN_ATTEMPTS": str(max_login_attempts),
             "COGNITO_USER_POOL_ID": user_pool.user_pool_id,
             "COGNITO_USER_POOL_CLIENT_ID": user_pool_client.user_pool_client_id,
             "POWERTOOLS_METRICS_NAMESPACE": "InvoiceCodex",
@@ -154,7 +155,14 @@ class InvoiceStack(Stack):
             timeout=Duration.seconds(10),
         )
 
-        tables = [company_table, user_table, company_user_table, idempotency_table]
+        tables = [
+            company_table,
+            user_table,
+            company_user_table,
+            feature_flags_table,
+            idempotency_table,
+            auth_attempts_table,
+        ]
         self._grant_dynamodb_access(company_lambda, tables)
         self._grant_dynamodb_access(user_lambda, tables)
         self._grant_dynamodb_access(auth_lambda, tables)
@@ -299,11 +307,9 @@ class InvoiceStack(Stack):
             authorization_type=apigateway.AuthorizationType.NONE,
         )
 
+        self.rest_api = api
+
         cdk.CfnOutput(self, "ApiUrl", value=api.url)
-        cdk.CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
-        cdk.CfnOutput(
-            self, "UserPoolClientId", value=user_pool_client.user_pool_client_id
-        )
 
     def _create_table(
         self,
@@ -388,6 +394,11 @@ class InvoiceStack(Stack):
                     "cognito-idp:AdminDeleteUser",
                     "cognito-idp:AdminInitiateAuth",
                     "cognito-idp:AdminUserGlobalSignOut",
+                    "cognito-idp:AdminGetUser",
+                    "cognito-idp:AdminUpdateUserAttributes",
+                    "cognito-idp:ForgotPassword",
+                    "cognito-idp:ConfirmForgotPassword",
+                    "cognito-idp:ChangePassword",
                     "cognito-idp:GlobalSignOut",
                 ],
                 resources=[user_pool.user_pool_arn],
@@ -404,6 +415,8 @@ class InvoiceStack(Stack):
                     "cognito-idp:AdminEnableUser",
                     "cognito-idp:AdminDisableUser",
                     "cognito-idp:AdminDeleteUser",
+                    "cognito-idp:AdminGetUser",
+                    "cognito-idp:AdminUpdateUserAttributes",
                 ],
                 resources=[user_pool.user_pool_arn],
             )

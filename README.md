@@ -43,6 +43,7 @@ Esto crea los archivos base en `backend/src` y una prueba placeholder. Luego con
 - Las operaciones que cambian estado (`POST`, `PUT`, `DELETE`) exigen el header `x-idempotency-key` y la Lambda aplica AWS Lambda Powertools Idempotency usando DynamoDB para evitar solicitudes duplicadas.
 - El TTL de idempotencia se calcula en el stack: 1 hora en entornos no productivos y 24 horas en `prod/prd`. Si necesitas otro valor puntual, puedes sobrescribirlo con `-c idempotency_ttl_hours=<horas>` al ejecutar `cdk synth/deploy`.
 - Para reforzar la integridad del header, define `IDEMPOTENCY_HMAC_SECRET` (idealmente vía SSM/Secrets Manager) y los clientes deben generar la clave como `REQ-<HMAC-SHA256(body, secret)[:24]>-<uuid>` (ver ejemplo en `docs/api.md`).
+- **Feature flags**: las Lambdas consultan la tabla DynamoDB `FeatureFlags-<env>` mediante Powertools. Cada request construye un contexto con `tenant` (claim `custom:company_id` o header `x-company-id`), `plan` (`custom:plan_id` o header `x-plan-id`) y un mapa opcional en `X-Feature-Context` (JSON). Usa este mecanismo para habilitar funcionalidades por cliente o plan sin redeploy. Ejemplo: `POST /companies/{companyId}/users` requiere el flag `companies.link_users`.
 - Sigue complementando la descripción funcional en `docs/api.md` para detallar casos de uso, ejemplos y requisitos adicionales.
 
 ## Gobernanza y CI

@@ -18,12 +18,15 @@ class CognitoService:
             Username=username,
             UserAttributes=[
                 {"Name": "email", "Value": email},
-                {"Name": "email_verified", "Value": "true"},
                 {"Name": "name", "Value": name},
                 {"Name": "family_name", "Value": lastname},
             ],
             DesiredDeliveryMediums=["EMAIL"],
-            MessageAction="SUPPRESS",
+        )
+        self.client.admin_update_user_attributes(
+            UserPoolId=self.user_pool_id,
+            Username=username,
+            UserAttributes=[{"Name": "email_verified", "Value": "false"}],
         )
         return response.get("User", {})
 

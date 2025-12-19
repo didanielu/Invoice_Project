@@ -14,5 +14,9 @@ class ConflictError(ServiceError):
     status_code = 409
 
 
+class ForbiddenError(ServiceError):
+    status_code = 403
+
+
 class BadRequestError(ServiceError):
     status_code = 400

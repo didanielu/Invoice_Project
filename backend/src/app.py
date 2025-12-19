@@ -13,6 +13,7 @@ from .observability import logger
 from .repositories.company_repository import CompanyRepository
 from .repositories.company_user_repository import CompanyUserRepository
 from .repositories.user_repository import UserRepository
+from .repositories.auth_attempt_repository import AuthAttemptRepository
 from .routes.auth import register_auth_routes
 from .routes.companies import register_company_routes
 from .routes.health import register_health_route
@@ -31,6 +32,7 @@ class ApplicationDependencies(TypedDict):
     user_service: UserService
     company_user_service: CompanyUserService
     auth_service: AuthService
+    auth_attempt_repository: AuthAttemptRepository | None
 
 
 SETTINGS = get_settings()
@@ -47,6 +49,11 @@ def _build_dependencies() -> ApplicationDependencies:
     company_user_repository = CompanyUserRepository(
         SETTINGS.company_user_table_name, dynamodb_resource
     )
+    auth_attempt_repository: AuthAttemptRepository | None = None
+    if SETTINGS.auth_attempts_table_name:
+        auth_attempt_repository = AuthAttemptRepository(
+            SETTINGS.auth_attempts_table_name, dynamodb_resource
+        )
     cognito_service = CognitoService(SETTINGS.cognito_user_pool_id)
 
     company_service = CompanyService(company_repository)
@@ -55,13 +62,17 @@ def _build_dependencies() -> ApplicationDependencies:
         company_user_repository, company_repository, user_repository
     )
     auth_service = AuthService(
-        SETTINGS.cognito_user_pool_id, SETTINGS.cognito_user_pool_client_id
+        SETTINGS.cognito_user_pool_id,
+        SETTINGS.cognito_user_pool_client_id,
+        attempt_repository=auth_attempt_repository,
+        max_login_attempts=SETTINGS.auth_max_login_attempts,
     )
     return {
         "company_service": company_service,
         "user_service": user_service,
         "company_user_service": company_user_service,
         "auth_service": auth_service,
+        "auth_attempt_repository": auth_attempt_repository,
     }
 
 

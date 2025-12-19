@@ -6,6 +6,7 @@ from ..models.company import CompanyCreate, CompanyUpdate
 from ..services.company_service import CompanyService
 from ..services.company_user_service import CompanyUserService
 from ..utils.idempotency import require_idempotency_key
+from ..utils.feature_flags import require_feature_flag
 from ..utils.responses import success_response
 
 
@@ -55,6 +56,7 @@ def register_company_routes(
 
     @app.post("/companies/<company_id>/users")
     def link_user(company_id: str):
+        require_feature_flag(app, "companies.link_users")
         require_idempotency_key(app)
         payload = app.current_event.json_body or {}
         user_id = payload.get("user_id")
