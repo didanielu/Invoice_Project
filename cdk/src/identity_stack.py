@@ -33,6 +33,11 @@ class IdentityStack(Stack):
             "ENFORCED": cognito.AdvancedSecurityMode.ENFORCED,
         }.get(security_mode, cognito.AdvancedSecurityMode.OFF)
 
+        domain_prefix = (
+            self.node.try_get_context("cognito_domain_prefix")
+            or f"invoice-{env_name}".lower()
+        )
+
         self.user_pool = cognito.UserPool(
             self,
             "InvoiceUserPool",
@@ -60,6 +65,60 @@ class IdentityStack(Stack):
             email=cognito.UserPoolEmail.with_cognito(),
         )
 
+        if domain_prefix:
+            self.user_pool.add_domain(
+                "UserPoolDomain",
+                cognito_domain=cognito.CognitoDomainOptions(
+                    domain_prefix=domain_prefix
+                ),
+            )
+
+        google_id = self.node.try_get_context("google_client_id")
+        google_secret = self.node.try_get_context("google_client_secret")
+        google_provider: cognito.IUserPoolIdentityProvider | None = None
+        if google_id and google_secret:
+            google_provider = cognito.UserPoolIdentityProviderGoogle(
+                self,
+                "GoogleProvider",
+                user_pool=self.user_pool,
+                client_id=google_id,
+                client_secret=google_secret,
+                scopes=["profile", "email", "openid"],
+                attribute_mapping=cognito.AttributeMapping(
+                    email=cognito.ProviderAttribute.GOOGLE_EMAIL,
+                    given_name=cognito.ProviderAttribute.GOOGLE_GIVEN_NAME,
+                    family_name=cognito.ProviderAttribute.GOOGLE_FAMILY_NAME,
+                ),
+            )
+
+        ms_id = self.node.try_get_context("microsoft_client_id")
+        ms_secret = self.node.try_get_context("microsoft_client_secret")
+        ms_tenant = self.node.try_get_context("microsoft_tenant_id") or "common"
+        microsoft_provider: cognito.IUserPoolIdentityProvider | None = None
+        if ms_id and ms_secret:
+            issuer = f"https://login.microsoftonline.com/{ms_tenant}/v2.0"
+            microsoft_provider = cognito.UserPoolIdentityProviderOidc(
+                self,
+                "MicrosoftProvider",
+                user_pool=self.user_pool,
+                client_id=ms_id,
+                client_secret=ms_secret,
+                issuer_url=issuer,
+                attribute_request_method=cognito.OidcAttributeRequestMethod.GET,
+                attribute_mapping=cognito.AttributeMapping(
+                    email=cognito.ProviderAttribute.other("email"),
+                    given_name=cognito.ProviderAttribute.other("given_name"),
+                    family_name=cognito.ProviderAttribute.other("family_name"),
+                ),
+                scopes=["openid", "profile", "email"],
+                endpoints=cognito.OidcEndpoints(
+                    authorization=f"{issuer}/oauth2/v2.0/authorize",
+                    token=f"{issuer}/oauth2/v2.0/token",
+                    jwks_uri=f"{issuer}/discovery/v2.0/keys",
+                    user_info=f"{issuer}/openid/userinfo",
+                ),
+            )
+
         self.user_pool_client = self.user_pool.add_client(
             "InvoiceUserPoolClient",
             auth_flows=cognito.AuthFlow(
@@ -70,6 +129,32 @@ class IdentityStack(Stack):
             generate_secret=False,
             prevent_user_existence_errors=True,
         )
+
+        callback_urls = self.node.try_get_context("hostedui_callback_urls")
+        logout_urls = self.node.try_get_context("hostedui_logout_urls")
+        providers = [cognito.UserPoolClientIdentityProvider.COGNITO]
+        if google_provider:
+            providers.append(cognito.UserPoolClientIdentityProvider.GOOGLE)
+        if microsoft_provider:
+            providers.append(cognito.UserPoolClientIdentityProvider.custom("Microsoft"))
+
+        if callback_urls:
+            self.hosted_ui_client = self.user_pool.add_client(
+                "HostedUiClient",
+                o_auth=cognito.OAuthSettings(
+                    flows=cognito.OAuthFlows(authorization_code_grant=True),
+                    scopes=[
+                        cognito.OAuthScope.OPENID,
+                        cognito.OAuthScope.EMAIL,
+                        cognito.OAuthScope.PROFILE,
+                    ],
+                    callback_urls=callback_urls,
+                    logout_urls=logout_urls or callback_urls,
+                ),
+                supported_identity_providers=providers,
+                generate_secret=False,
+                prevent_user_existence_errors=True,
+            )
 
         cdk.CfnOutput(self, "UserPoolId", value=self.user_pool.user_pool_id)
         cdk.CfnOutput(

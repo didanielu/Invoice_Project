@@ -14,11 +14,15 @@ from .repositories.company_repository import CompanyRepository
 from .repositories.company_user_repository import CompanyUserRepository
 from .repositories.user_repository import UserRepository
 from .repositories.auth_attempt_repository import AuthAttemptRepository
+from .repositories.runtime_config_repository import RuntimeConfigRepository
 from .routes.auth import register_auth_routes
 from .routes.companies import register_company_routes
 from .routes.health import register_health_route
 from .routes.docs import register_docs_route
 from .routes.users import register_user_routes
+from .routes.feature_flags import register_feature_flags_route
+from .routes.runtime_config import register_runtime_config_route
+from .routes.idempotency import register_idempotency_route
 from .services.auth_service import AuthService
 from .services.cognito_service import CognitoService
 from .services.company_service import CompanyService
@@ -33,6 +37,7 @@ class ApplicationDependencies(TypedDict):
     company_user_service: CompanyUserService
     auth_service: AuthService
     auth_attempt_repository: AuthAttemptRepository | None
+    runtime_config_repository: RuntimeConfigRepository | None
 
 
 SETTINGS = get_settings()
@@ -54,6 +59,11 @@ def _build_dependencies() -> ApplicationDependencies:
         auth_attempt_repository = AuthAttemptRepository(
             SETTINGS.auth_attempts_table_name, dynamodb_resource
         )
+    runtime_config_repository: RuntimeConfigRepository | None = None
+    if SETTINGS.runtime_config_table_name:
+        runtime_config_repository = RuntimeConfigRepository(
+            SETTINGS.runtime_config_table_name, dynamodb_resource
+        )
     cognito_service = CognitoService(SETTINGS.cognito_user_pool_id)
 
     company_service = CompanyService(company_repository)
@@ -73,6 +83,7 @@ def _build_dependencies() -> ApplicationDependencies:
         "company_user_service": company_user_service,
         "auth_service": auth_service,
         "auth_attempt_repository": auth_attempt_repository,
+        "runtime_config_repository": runtime_config_repository,
     }
 
 
@@ -100,6 +111,9 @@ def create_app(
     include_auth: bool = False,
     include_health: bool = False,
     include_docs: bool = False,
+    include_feature_flags: bool = False,
+    include_runtime_config: bool = False,
+    include_idempotency: bool = False,
 ) -> APIGatewayRestResolver:
     deps = _build_dependencies()
     app = APIGatewayRestResolver()
@@ -117,4 +131,10 @@ def create_app(
         register_user_routes(app, deps["user_service"], deps["company_user_service"])
     if include_auth:
         register_auth_routes(app, deps["auth_service"])
+    if include_feature_flags:
+        register_feature_flags_route(app)
+    if include_runtime_config:
+        register_runtime_config_route(app, deps["runtime_config_repository"])
+    if include_idempotency:
+        register_idempotency_route(app)
     return app

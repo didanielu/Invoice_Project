@@ -105,6 +105,30 @@ def evaluate_flag(
     )
 
 
+def get_flags_for_event(
+    event: Dict[str, Any] | None = None, names: list[str] | None = None
+) -> Dict[str, Any]:
+    """Evaluate multiple flags (or all enabled) for the given event context."""
+    if not feature_flags:
+        return {}
+    context = _build_context(event or {}, {})
+    if names:
+        return {
+            name: feature_flags.evaluate(
+                name=name, default_value=False, context=context
+            )
+            for name in names
+        }
+    return feature_flags.get_enabled_features(context=context)
+
+
+def get_cache_ttl_seconds() -> int:
+    """Expose store cache TTL so clients can mirror it."""
+    if _store and hasattr(_store, "_cache_seconds"):
+        return getattr(_store, "_cache_seconds")
+    return 0
+
+
 def require_feature_flag(
     app,
     flag_name: str,

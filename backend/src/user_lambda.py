@@ -12,7 +12,12 @@ from .utils.runtime import set_request_id
 
 @lru_cache
 def _get_app():
-    return create_app(include_users=True)
+    return create_app(
+        include_users=True,
+        include_feature_flags=True,
+        include_runtime_config=True,
+        include_idempotency=True,
+    )
 
 
 @apply_idempotency

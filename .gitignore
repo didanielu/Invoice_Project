@@ -33,3 +33,9 @@ cdk.out/
 node_modules/
 package-lock.json
 yarn.lock
+
+# Frontend build outputs
+frontend/.next/
+frontend/out/
+frontend/.npm/
+frontend/.turbo/

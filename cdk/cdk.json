@@ -1,6 +1,24 @@
 {
   "app": "python app.py",
   "context": {
-    "env": "qa"
+    "env": "qa",
+    "_comment_social": "Set these when enabling Hosted UI and social IdPs (leave empty in dev)",
+    "cognito_domain_prefix": "",
+    "google_client_id": "",
+    "google_client_secret": "",
+    "microsoft_client_id": "",
+    "microsoft_client_secret": "",
+    "microsoft_tenant_id": "common",
+    "hostedui_callback_urls": [],
+    "hostedui_logout_urls": [],
+    "_comment_frontend": "Frontend stack via CodePipeline + S3/CloudFront",
+    "frontend_repo": "",
+    "frontend_branch": "main",
+    "frontend_codestar_connection_arn": "",
+    "frontend_api_base": "",
+    "frontend_user_pool_id": "",
+    "frontend_user_pool_client_id": "",
+    "frontend_cognito_domain": "",
+    "frontend_hostedui_callback": ""
   }
 }

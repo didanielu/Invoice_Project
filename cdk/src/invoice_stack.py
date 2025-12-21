@@ -40,7 +40,8 @@ class InvoiceStack(Stack):
         )
         idempotency_ttl_seconds = idempotency_ttl_hours * 3600
         idempotency_hmac_secret = (
-            self.node.try_get_context("idempotency_hmac_secret") or ""
+            self.node.try_get_context("idempotency_hmac_secret")
+            or "idempotency_hmac_secret"
         )
         max_login_attempts = int(
             self.node.try_get_context("auth_max_login_attempts") or 3
@@ -94,6 +95,12 @@ class InvoiceStack(Stack):
             partition_key=("Username", dynamodb.AttributeType.STRING),
         )
 
+        runtime_config_table = self._create_table(
+            "RuntimeConfigTable",
+            table_name=f"RuntimeConfig-{env_name}",
+            partition_key=("key", dynamodb.AttributeType.STRING),
+        )
+
         lambda_environment = {
             "ENV_NAME": env_name,
             "COMPANY_TABLE_NAME": company_table.table_name,
@@ -108,6 +115,7 @@ class InvoiceStack(Stack):
             "IDEMPOTENCY_HMAC_SECRET": idempotency_hmac_secret,
             "AUTH_ATTEMPTS_TABLE_NAME": auth_attempts_table.table_name,
             "AUTH_MAX_LOGIN_ATTEMPTS": str(max_login_attempts),
+            "RUNTIME_CONFIG_TABLE_NAME": runtime_config_table.table_name,
             "COGNITO_USER_POOL_ID": user_pool.user_pool_id,
             "COGNITO_USER_POOL_CLIENT_ID": user_pool_client.user_pool_client_id,
             "POWERTOOLS_METRICS_NAMESPACE": "InvoiceCodex",
@@ -162,6 +170,7 @@ class InvoiceStack(Stack):
             feature_flags_table,
             idempotency_table,
             auth_attempts_table,
+            runtime_config_table,
         ]
         self._grant_dynamodb_access(company_lambda, tables)
         self._grant_dynamodb_access(user_lambda, tables)
@@ -186,8 +195,9 @@ class InvoiceStack(Stack):
             rest_api_name=f"InvoiceCodex-{env_name}",
             default_cors_preflight_options=apigateway.CorsOptions(
                 allow_origins=apigateway.Cors.ALL_ORIGINS,
-                allow_methods=apigateway.Cors.ALL_METHODS,
-                allow_headers=apigateway.Cors.DEFAULT_HEADERS,
+                allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                allow_headers=apigateway.Cors.DEFAULT_HEADERS
+                + ["Authorization", "x-idempotency-key", "content-type"],
             ),
             deploy_options=apigateway.StageOptions(
                 stage_name=env_name,
@@ -287,6 +297,30 @@ class InvoiceStack(Stack):
             )
         user_companies = user_id.add_resource("companies")
         user_companies.add_method(
+            "GET",
+            user_integration,
+            authorizer=authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+
+        idempotency_key_res = api.root.add_resource("idempotency-key")
+        idempotency_key_res.add_method(
+            "POST",
+            user_integration,
+            authorizer=authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+
+        feature_flags_res = api.root.add_resource("feature-flags")
+        feature_flags_res.add_method(
+            "GET",
+            user_integration,
+            authorizer=authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+
+        app_status = api.root.add_resource("app").add_resource("status")
+        app_status.add_method(
             "GET",
             user_integration,
             authorizer=authorizer,

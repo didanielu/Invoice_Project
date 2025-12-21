@@ -25,6 +25,7 @@ class Settings(BaseModel):
     )
     auth_attempts_table_name: str = os.getenv("AUTH_ATTEMPTS_TABLE_NAME", "")
     auth_max_login_attempts: int = int(os.getenv("AUTH_MAX_LOGIN_ATTEMPTS", "3"))
+    runtime_config_table_name: str = os.getenv("RUNTIME_CONFIG_TABLE_NAME", "")
     cognito_user_pool_id: str = os.getenv("COGNITO_USER_POOL_ID", "")
     cognito_user_pool_client_id: str = os.getenv("COGNITO_USER_POOL_CLIENT_ID", "")
     region_name: str | None = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
